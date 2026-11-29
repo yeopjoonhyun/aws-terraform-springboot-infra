@@ -29,6 +29,17 @@ ECS에서 사용자 요청은 퍼블릭 로드 밸런서를 거쳐 Fargate 작�
 
 EKS에서는 Argo CD가 매니페스트 저장소의 변경을 배포하고, Prometheus와 Alertmanager가 앱 지표를 바탕으로 Slack에 경보를 보냅니다. [EKS·GitOps 아키텍처 상세](docs/eks-gitops-architecture.md)
 
+### EKS 배포에 쓰는 두 저장소
+
+| 저장소 | 관리하는 내용 |
+| --- | --- |
+| `aws-terraform-springboot-infra` (이 저장소) | Spring Boot 앱 코드와 Dockerfile, AWS 인프라를 만드는 Terraform, 이미지 빌드와 배포를 시작하는 GitHub Actions |
+| [aws-tf-springboot-manifests](https://github.com/yeopjoonhyun/aws-tf-springboot-manifests) | 앱을 EKS에서 실행하는 Kubernetes 설정. Deployment, Service, Ingress, 자동 확장 정책과 배포할 이미지 태그를 관리합니다. |
+
+1. 인프라 저장소의 `main`에 앱 코드가 올라오면 GitHub Actions가 ARM64 이미지를 빌드해 ECR에 올립니다.
+2. GitHub Actions가 매니페스트 저장소의 `base/kustomization.yaml`에서 이미지 태그(`newTag`)를 갱신해 커밋합니다.
+3. Argo CD가 매니페스트 저장소 `main`의 `overlays/prod` 변경을 감지하고 EKS에 새 버전을 배포합니다. [GitOps 배포와 되돌리기](docs/10-gitops-monitoring.md#배포-흐름)
+
 ## 기술 스택
 | 분류 | 사용 기술 |
 |---|---|
@@ -60,7 +71,7 @@ terraform/registry/ # ECR, GitHub Actions OIDC 배포 역할 (무료, 항상 유
 terraform/data/     # RDS MySQL, 암호는 Secrets Manager (요금 발생, 쓸 때만 켜기)
 terraform/app/      # NAT, ALB, ECS (요금 발생, 쓸 때만 켜기)
 terraform/eks/      # EKS, ARM64 노드, NAT (요금 발생, 쓸 때만 켜기)
-k8s/                # EKS 앱 매니페스트와 배포·정리 스크립트
+k8s/                # EKS 플랫폼 설치·정리 스크립트와 Argo CD 설정
 app/                # Spring Boot 애플리케이션
 docs/        # 설계 문서, 개발 일지, 트러블슈팅 기록
 .github/     # GitHub Actions 워크플로 (CI: 테스트, 빌드, Terraform 검사 / CD: ECR 푸시, ECS 배포)
