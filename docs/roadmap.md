@@ -95,7 +95,7 @@
 | 4 | EKS + GitOps 아키텍처 그림 (인프라 레포, 매니페스트 레포, Argo CD, Prometheus, Slack) | [EKS·GitOps 아키텍처](eks-gitops-architecture.md)와 README 링크 | `docs: EKS GitOps 아키텍처 다이어그램` | [x] 2026-11-28 |
 | 5 | 회고: 1~2단계 (개발 환경, 네트워크) | [1~2단계 회고](retrospective.md) | `docs: 1~2단계 회고` | [x] 2026-11-28 |
 | 6 | 회고: 3~4단계 (Docker, ECS) | [3~4단계 회고](retrospective.md#3단계-docker와-ecr) | `docs: 3~4단계 회고` | [x] 2026-11-29 |
-| 7 | 회고: 5~6단계 (Terraform 다지기, RDS) | 같은 파일 | `docs: 5~6단계 회고` | [ ] |
+| 7 | 회고: 5~6단계 (Terraform 다지기, RDS) | [5~6단계 회고](retrospective.md#5단계-terraform-상태-관리) | `docs: 5~6단계 회고` | [x] 2026-11-29 |
 | 8 | 회고: 7~8단계 (CI/CD, 고가용성) | 같은 파일 | `docs: 7~8단계 회고` | [ ] |
 | 9 | 회고: 9~10단계 (EKS, GitOps) | 같은 파일 | `docs: 9~10단계 회고` | [ ] |
 | 10 | 트러블슈팅 모음 1: 계정·권한 (SCP와 지출 한도, OIDC sub 형식, SSM 예약 이름) | `docs/troubleshooting.md` | `docs: 트러블슈팅 - 계정과 권한` | [ ] |
@@ -116,5 +116,5 @@
 
 ## 다음에 할 일
 
-- 시험 기간의 다음 작업은 7번이다. Terraform 상태를 S3로 옮기고 실행 단위를 분리한 이유와 RDS 연결·정리 검증을 회고에 기록한다.
+- 시험 기간의 다음 작업은 8번이다. GitHub Actions 배포의 권한 관리와 ECS 롤링 배포·자동 확장 실측을 회고에 기록한다.
 - 12월 19일 시험 이후 11단계 RDS 특정 시점 복원(PITR)을 실습한다. 삭제한 노트를 복원하고, 앱에서 다시 조회할 수 있을 때까지 걸린 시간과 복원 시점 이후 누락된 데이터를 측정한다. [복구 실습 계획](#11단계-데이터-복구-실습-pitr-계획)
