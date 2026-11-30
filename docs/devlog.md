@@ -259,4 +259,6 @@
 
 - 시험 기간 작업 8번을 완료했다. GitHub Actions 롤링 배포와 OIDC 전환, ECS 작업 중지와 자동 확장 실측을 회고에 정리했다. [7~8단계 회고](retrospective.md#7단계-cicd와-배포-권한)
 - OIDC 전환 때 CloudTrail로 토큰 형식을 확인한 과정과, ECS 부하 실험에서 지표 상승·확장 결정·작업 정상 등록을 각각 기록한 이유를 남겼다.
-- 다음 작업은 9~10단계 EKS 전환과 GitOps·모니터링 회고다.
+- 작업 9번도 완료했다. EKS 배포와 ALB 정리, Argo CD 배포·되돌리기, HPA 확장과 Slack 경보 실측을 회고에 담았다. `preStop` 검증에서 교체 파드 수가 달랐고 각 조건을 한 번씩 측정했다는 점도 남겼다. [9~10단계 회고](retrospective.md#9단계-eks-전환)
+- 시드니 개인 계정에서 실습 리소스를 다시 확인했다. ECS·EKS·EC2, NAT, ALB와 대상 그룹, RDS와 백업·스냅샷, 프로젝트 태그로 확인한 EBS·Elastic IP, ECR 이미지, EKS 잔여 ENI·보안 그룹, CloudWatch 실습 로그·경보가 모두 0개였다. [삭제 확인 절차](teardown.md#삭제-결과-확인)
+- 다음 작업은 계정·권한 트러블슈팅 정리다.
