@@ -51,3 +51,30 @@
 **원인.** HPA는 부하에 따라 Deployment의 파드 수를 조절한다. Git에 `spec.replicas`를 고정하면 Argo CD의 `selfHeal`이 HPA가 바꾼 값을 Git 값으로 되돌릴 수 있다. 이 문제는 설정을 검토해 예방했다.
 
 **확인과 해결.** Deployment에서 `replicas`를 생략하고 HPA에 CPU 목표 60%와 파드 범위 2~4개를 설정했다. 로컬 빌드에서 두 리소스에 이 설정이 반영되는 것을 확인했고, 11월 27일 EKS 실습에선 부하를 주자 실제로 파드가 2개에서 4개로 늘어났다. [Deployment 설정](https://github.com/yeopjoonhyun/aws-tf-springboot-manifests/blob/main/base/deployment.yaml), [HPA 설정](https://github.com/yeopjoonhyun/aws-tf-springboot-manifests/blob/main/base/hpa.yaml), [자동 확장 실측](10-gitops-monitoring.md#부하-자동-확장-slack-경보)
+
+## 운영
+
+### EKS 파드 축소와 교체 중 일부 요청이 실패함
+
+**증상.** 11월 27일 EKS 실습에서 HPA 축소 중 51건, Argo CD 배포 중 40건이 실패했다. 앱 지표에 5xx가 없었고 `ab` 결과에는 상태 코드별 집계가 없었다. ALB가 종료 중인 파드를 대상에서 제외하기 전까지 요청을 보냈을 가능성을 봤다. [축소 중 실패 기록](10-gitops-monitoring.md#부하-자동-확장-slack-경보)
+
+**조치와 결과.** 컨테이너에 종료 신호를 보내기 전에 15초를 기다리는 `preStop`을 넣어, ALB가 파드를 대상에서 빼는 동안 앱이 요청을 계속 받을 시간을 줬다. 이 설정이 적용된 파드를 내린 후속 축소와 되돌리기에서는 각각 실패가 0건이었다. 배포와 되돌리기에서 교체한 파드는 각각 2개와 4개였고, 각 조건을 한 번씩 측정했다. 다음 비교에서는 파드 수와 요청 부하를 맞추고, 실패 시각을 ALB 자체 5xx 지표, 대상의 5xx 지표, 대상 제외 시각과 대조한다. [배포·되돌리기 비교](10-gitops-monitoring.md#gitops-배포-되돌리기-prestop-비교), [`preStop` 설정](https://github.com/yeopjoonhyun/aws-tf-springboot-manifests/blob/main/base/deployment.yaml)
+
+### 장시간 ab 실행에서 요청 수가 급감함
+
+**증상.** 11월 24일 ECS 실습에서 HTTP 부하 도구 `ab` 프로세스 4개를 12분간 실행했다. 첫 1분 이후 분당 요청 수가 3,921건에서 7건으로 떨어졌다. 연결 재사용 옵션 `-k`의 유무만 바꾼 15초 비교에서는 두 실행 모두 정상이었다. 장시간 실행에서 요청 수가 줄어든 원인은 확인하지 못했다. [ECS 부하 실측](08-ha-observability.md#실측-결과-2026-11-24)
+
+**우회와 다음 확인.** 30초 실행을 반복해 부하를 이어갔다. DB를 조회하지 않는 `/actuator/info`의 10분 실측에서 435,969건이 모두 HTTP 200을 반환했다. 다시 조사할 때는 경로, 프로세스 수, 동시 연결 수, `-k` 설정을 고정하고 실행 시간만 바꾼다. 클라이언트 출력과 ALB `RequestCount`를 같은 시각에 대조해 요청 수가 떨어지는 구간을 확인한다. [재현 계획](retrospective.md#남은-과제)
+
+### 새 ALB 주소가 맥에서 바로 해석되지 않음
+
+**증상.** 11월 26일 첫 EKS 배포에서 ALB 대상 두 개가 정상 상태였지만 맥의 기본 DNS 조회에서 새 호스트 이름을 찾지 못했다. 같은 호스트를 `dig`로 조회하자 IPv4 주소가 나왔다. 당시 DNS 조회 차이의 원인은 확인하지 못했다. [첫 EKS 배포 실측](09-eks.md#실습-결과-2026-11-26)
+
+**우회와 검증.** `curl --resolve`로 접속 IP를 지정하고 URL에는 기존 호스트 이름을 유지했다. 당시 상태 확인 응답은 HTTP 200과 `UP`이었고 이어서 노트 API도 검증했다. 아래 예시의 호스트와 IP는 실습 환경에 맞게 바꾼다. ALB IP는 바뀔 수 있으므로 조회한 주소는 해당 요청의 임시 확인에만 쓴다. [상태 확인과 API 응답](09-eks.md#실습-결과-2026-11-26)
+
+```bash
+ALB_HOST='ALB의-실제-DNS-이름'
+dig +short "$ALB_HOST" A
+ALB_IP='192.0.2.10' # 위 조회에서 확인한 IPv4 주소로 교체
+curl -fsS -i --resolve "${ALB_HOST}:80:${ALB_IP}" "http://${ALB_HOST}/readyz"
+```
