@@ -61,7 +61,7 @@ EKS에서는 Argo CD가 매니페스트 저장소의 변경을 배포하고, Pro
 - [x] 8단계: [고가용성과 관측](docs/08-ha-observability.md) (멀티 AZ, CPU 자동 확장 2~4개 실측, CloudWatch 경보)
 - [x] 9단계: [EKS 전환](docs/09-eks.md) (ARM64 노드 2대, ALB를 통한 RDS 저장 검증)
 - [x] 10단계 [GitOps와 모니터링](docs/10-gitops-monitoring.md) (Argo CD 배포·롤백, Prometheus 지표와 Slack 경보 검증)
-- [ ] 11단계 [RDS 특정 시점 복원(PITR)](docs/11-pitr.md) (절차 초안 작성, 실제 실습은 12월 19일 시험 이후)
+- [ ] 11단계 [RDS 특정 시점 복원(PITR)](docs/11-pitr.md) (RDS 복원 완료, 복원 DB의 앱 읽기·쓰기 검증 예정)
 - [x] 포트폴리오 문서 정리 ([구성도](#아키텍처), [삭제 절차](docs/teardown.md), [회고와 남은 과제](docs/retrospective.md), [면접 예상 질문](docs/interview.md))
 
 자세한 계획과 순서를 정한 이유는 [로드맵](docs/roadmap.md)에 있습니다.

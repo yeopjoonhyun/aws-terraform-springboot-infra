@@ -47,12 +47,12 @@
 | 8. 고가용성과 관측 | 작업 2개를 2개 AZ에. CPU 대상 추적 자동 확장. CloudWatch 경보(ALB 5xx, 응답 시간, RDS CPU) -> SNS -> Lambda -> Slack. 기동 시간 개선(0.5 vCPU 비교, JVM 옵션). 선택: Route 53 도메인 + ACM으로 HTTPS, 80 -> 443 리다이렉트, ECS 블루/그린 배포 | 06, 09, 15 | 도메인은 연 단위 별도 비용 |
 | 9. EKS 전환 | EKS를 별도 Terraform 루트로. 관리형 Node Group, Access Entry, 애드온(VPC CNI, CoreDNS, kube-proxy, Pod Identity Agent, EBS CSI, metrics-server), Pod Identity, ALB Controller. 서브넷에 ELB 태그. 매니페스트 저장소에 Kustomize base / overlay, Deployment, Service, Ingress, Probe, requests/limits, HPA | 10, 11, 12 | 가장 비쌈. 클러스터 + 노드 + NAT |
 | 10. GitOps와 모니터링 | Argo CD 설치. CI는 매니페스트 저장소의 `images.newTag`만 바꾸고 배포는 Argo CD가 담당. 되돌리기는 `git revert`. External Secrets로 Secrets Manager 연결. kube-prometheus-stack, ServiceMonitor, PrometheusRule로 골든 시그널(요청 수, 오류율, 응답 시간, 포화도) 경보, Alertmanager -> Slack. k6 부하로 HPA 확인 | 14, 15 | 9단계와 같음 |
-| 11. 데이터 복구 실습 (PITR) | 실수로 지운 노트를 RDS 자동 백업의 특정 시점 복원(PITR)으로 되살린다. 기존 노트 앱과 data 루트를 쓰고, 복원 인스턴스에 앱을 연결해 API로 검증한다. 복구 시간과 복원 시점 이후 누락된 데이터를 기록한다. 12월 19일 시험 이후 진행. [실습 절차 초안](11-pitr.md) | 교안 외 추가 실습 | RDS 2대 + 앱을 켜 둔 시간만큼 |
+| 11. 데이터 복구 실습 (PITR) | 12월 12일 RDS 자동 백업으로 별도 인스턴스를 복원했다. ECS를 복원본에 연결해 삭제한 노트와 복원 시점 이후 누락된 데이터를 확인하는 검증이 남았다. [절차와 첫 실습](11-pitr.md) | 교안 외 추가 실습 | RDS 2대 + 앱을 켜 둔 시간만큼 |
 | 마무리 | 리소스 삭제 순서 문서화(만든 순서의 반대: 클러스터 안 -> 클러스터 -> 데이터 -> 네트워크), 아키텍처 그림, README 정리, 회고 | 16, 17 | 0 |
 
 ## 11단계 데이터 복구 실습 (PITR) 계획
 
-2026-12-11에 명령과 정리 절차 초안을 작성했다. 실습은 2026-12-19(재경관리사 시험) 이후에 한다. [실습 절차 초안](11-pitr.md)
+2026-12-11에 명령과 정리 절차 초안을 작성했다. 12월 12일 요청에 따라 시드니에서 RDS 복원 시간을 측정했다. [절차와 첫 실습](11-pitr.md)
 
 ### 목표
 
@@ -117,4 +117,4 @@
 ## 다음에 할 일
 
 - 시험 기간에 계획한 작업 16개를 완료했다.
-- 12월 19일 시험 이후 비용을 확인하고 11단계 RDS 특정 시점 복원(PITR)을 실습한다. 삭제한 노트를 복원하고, 앱에서 다시 조회할 수 있을 때까지 걸린 시간과 복원 시점 이후 누락된 데이터를 측정한다. [실습 절차 초안](11-pitr.md)
+- 11단계는 RDS 복원 인스턴스가 준비된 것까지 확인했다. 다음 실습에서는 수정한 ECS 작업 정의 등록으로 앱을 복원 DB에 연결해, 복원된 노트부터 읽기·쓰기까지 검증한다. [절차와 첫 실습](11-pitr.md)

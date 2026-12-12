@@ -1,6 +1,19 @@
 # 11단계 RDS 특정 시점 복원 실습
 
-**실행 전 초안.** 12월 19일 시험 이후, 시드니에서 원본과 복원 RDS 두 대 및 ECS 앱의 예상 비용을 확인하고 승인받은 뒤 실행한다. 자동 백업을 사용해 노트가 삭제되기 전 시점으로 별도 DB를 복원하고, 앱을 그 DB에 연결해 읽기·쓰기를 확인한다. [로드맵](roadmap.md#11단계-데이터-복구-실습-pitr-계획), [비용 산정 근거](cost.md)
+자동 백업을 사용해 노트가 삭제되기 전 시점으로 별도 DB를 복원하고, 앱을 그 DB에 연결해 읽기·쓰기를 확인한다. 12월 12일 시드니에서 복원 인스턴스가 준비되는 시간까지 측정했다. 앱 전환과 복원 데이터 검증은 후속 실습에 남았다. 재실습 전에는 RDS 두 대와 ECS 앱의 예상 비용을 확인하고 승인받는다. [로드맵](roadmap.md#11단계-데이터-복구-실습-pitr-계획), [비용 산정 근거](cost.md)
+
+## 2026-12-12 첫 실습 결과
+
+| 확인 항목 | 결과 |
+|---|---|
+| 삭제 전 복원점 | 08:08:57 UTC. A를 삭제하기 2초 전 |
+| 원본 API | A 삭제 후 404. 삭제 후에 만든 노트 C는 조회 성공 |
+| RDS 복원 | 17:12:41 KST에 요청, 17:24:32에 `available`. **11분 51초** |
+| ECS 전환과 복원 API 검증 | 작업 정의 등록에서 AWS CLI의 JSON 입력 오류로 중단. 복원본의 A·B·C 확인 및 D 쓰기는 미측정 |
+
+초기 쓰기 요청이 502를 반환했을 때 ALB 대상 하나가 비정상이었다. 두 대상이 모두 정상으로 바뀐 뒤 쓰기를 다시 검증했다. ECS 등록에 실패한 macOS의 `file:///dev/stdin` 입력은 권한이 제한된 임시 JSON 파일로 바꿨다. 수정한 AWS CLI 명령이 파일 내용을 전송하는 것은 로컬 모의 응답으로 검증했다.
+
+17시 25분 45초에 ECS 전환 오류로 실행이 중단됐고, 18시 44분 27초에 정리를 시작했다. 복원 DB, ECS·NAT·ALB, 원본 DB와 최종 스냅샷, ECR 이미지를 지웠다. 18시 55분 3초에 AWS 조회에서 두 RDS 인스턴스와 관리 비밀, 수동 스냅샷·자동 백업, 앱 리소스·이미지가 0개였고 두 Terraform state도 비었다. 준비부터 삭제 확인까지 **2시간 6분 18초**, 원본 RDS 생성 시작부터는 **1시간 59분 58초**였다. [PITR 비용 추정](cost.md#pitr-실습-비용)
 
 ## 1. 원본 DB와 앱 준비
 
@@ -21,6 +34,9 @@ printf '복원 DB ID %s · 임시 정책 이름 %s\n' "$restored_db" "$policy_na
 terraform -chdir=terraform/data apply -var deletion_protection=false
 terraform -chdir=terraform/app apply -var "image_tag=$TAG"
 aws_sydney ecs wait services-stable --cluster "$cluster" --services "$service"
+target_group=$(aws_sydney elbv2 describe-target-groups --names aws-tf-springboot-tg \
+  --query 'TargetGroups[0].TargetGroupArn' --output text)
+aws_sydney elbv2 wait target-in-service --target-group-arn "$target_group"
 notes_url="$(terraform -chdir=terraform/app output -raw alb_url)/api/notes"
 
 post_note() {
@@ -133,15 +149,18 @@ jq -n --arg arn "$restored_secret" '{Version:"2012-10-17",Statement:[
     --policy-document file:///dev/stdin
 
 restored_task=$(
+  umask 077
+  task_file=$(mktemp) || exit 1
+  trap 'rm -f "$task_file"' EXIT
   aws_sydney ecs describe-task-definition --task-definition "$source_task" --query taskDefinition --output json |
-    jq --arg host "$restored_host" --arg arn "$restored_secret" '
+    jq -e --arg host "$restored_host" --arg arn "$restored_secret" '
       {family, executionRoleArn, networkMode, containerDefinitions, requiresCompatibilities, cpu, memory, runtimePlatform}
       | (.containerDefinitions[] | select(.name == "app") | .environment[] | select(.name == "DB_HOST") | .value) = $host
       | (.containerDefinitions[] | select(.name == "app") | .secrets[] | select(.name == "DB_USERNAME") | .valueFrom) = ($arn + ":username::")
       | (.containerDefinitions[] | select(.name == "app") | .secrets[] | select(.name == "DB_PASSWORD") | .valueFrom) = ($arn + ":password::")
-    ' |
-    aws_sydney ecs register-task-definition --cli-input-json file:///dev/stdin \
-      --query 'taskDefinition.taskDefinitionArn' --output text
+    ' >"$task_file" || exit 1
+  aws_sydney ecs register-task-definition --cli-input-json "file://$task_file" \
+    --query 'taskDefinition.taskDefinitionArn' --output text
 )
 aws_sydney ecs update-service --cluster "$cluster" --service "$service" \
   --task-definition "$restored_task" >/dev/null

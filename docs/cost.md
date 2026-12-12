@@ -14,6 +14,12 @@ NAT Gateway, ALB, RDS는 실습 때 생성하고 검증이 끝나면 삭제했�
 
 위 금액은 개발 일지의 개별 실습 추정치다. 11월 24일 청구 화면에는 당시 계정 월 누계 **$0.83**이 표시됐고, 개발 일지에는 크레딧으로 처리될 예정이라고 기록했다. 11월 28일 AWS Settings에서도 계정 전체 월 누계까지 확인했다. 프로젝트 태그로 구분한 청구액은 별도 로그인이 필요한 상세 화면에 있어 확인하지 못했다. [11월 24일 비용 기록](devlog.md#2026-11-24), [EKS 실습 시간](09-eks.md#실습-결과-2026-11-26), [GitOps 실습 시간](10-gitops-monitoring.md#실습-결과-2026-11-27)
 
+## PITR 실습 비용
+
+2026년 12월 12일 시드니 실습의 관찰 구간은 원본 RDS **1시간 59분 35초**, 복원 RDS **1시간 33분 21초**, ECS·NAT·ALB 구성 **1시간 46분 11초**였다. 각 구간은 생성 요청 또는 Terraform 적용 시작부터 삭제 완료까지라 생성·삭제 대기 시간도 포함한다. [복원 실습 기록](11-pitr.md#2026-12-12-첫-실습-결과)
+
+RDS `db.t4g.micro` 두 대와 gp3 20GB씩, Fargate 작업 두 개, 공인 IPv4 3개를 기준으로 계산했다. NAT와 ALB는 부분 시간 과금을 포함해 각각 2시간으로 계산했다. **기본료 추정치는 약 $0.34**이며, NAT 데이터 처리·ALB 사용량·로그·비밀 등의 요금과 세금·크레딧은 여기서 제외했다. 실습의 확정 청구액은 확인하지 않았다. [RDS 단가](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-southeast-2/index.json), [NAT·공인 IPv4 요금](https://aws.amazon.com/vpc/pricing/), [ALB 과금 단위](https://aws.amazon.com/elasticloadbalancing/pricing/)
+
 ## ECS 구성을 한 달 유지할 경우
 
 2026년 11월 28일 확인한 시드니(`ap-southeast-2`) 온디맨드 단가와 월 730시간 기준이다. Fargate 작업 2개를 각각 0.25 vCPU, 0.5 GiB로 유지하고, 공인 IPv4는 두 AZ의 ALB에 2개와 NAT에 1개를 가정했다.
