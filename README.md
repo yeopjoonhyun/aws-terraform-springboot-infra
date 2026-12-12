@@ -11,7 +11,9 @@ Terraform으로 시드니 AWS 인프라를 구축하고, 같은 Spring Boot 노�
 | CPU 부하에 따른 자동 확장 | **작업 2개 → 4개**, 부하 종료 후 2개로 복귀 |
 | 작업 한 개를 중지하는 동안 헬스 체크 | **130건 모두 HTTP 200** |
 
-EKS에서는 파드 교체 중 요청 40건이 실패했습니다. 종료 전 15초를 기다리는 `preStop`을 적용했고, 이후 되돌리기 검증에서는 요청 실패가 0건이었습니다. [ECS 배포 기록](docs/07-cicd.md#켜진-ecs에-자동-배포-2026-11-18), [ECS 부하 실측](docs/08-ha-observability.md), [EKS 검증](docs/10-gitops-monitoring.md#gitops-배포-되돌리기-prestop-비교), [남은 과제](docs/retrospective.md#남은-과제)
+[ECS 배포 기록](docs/07-cicd.md#켜진-ecs에-자동-배포-2026-11-18) · [ECS 부하 실측](docs/08-ha-observability.md)
+
+EKS에서는 부하에 따라 파드가 **2개에서 4개로 확장**됐고 Slack 경보와 해제 알림을 받았습니다. 초기 배포 중 요청 40건이 실패해 파드 종료 전 `preStop`으로 15초간 대기하도록 바꿨습니다. 후속 롤백은 **3분 40초**, 요청 실패는 **0건**이었습니다. 배포와 롤백에서 교체한 파드가 각각 2개와 4개였고, 각 조건은 한 번씩 측정했습니다. [확장·경보 실측](docs/10-gitops-monitoring.md#부하-자동-확장-slack-경보), [배포·롤백 실측](docs/10-gitops-monitoring.md#gitops-배포-되돌리기-prestop-비교), [트러블슈팅](docs/troubleshooting.md)
 
 ## 아키텍처
 
@@ -58,8 +60,9 @@ EKS에서는 Argo CD가 매니페스트 저장소의 변경을 배포하고, Pro
 - [x] 7단계: GitHub Actions CI/CD ([문서](docs/07-cicd.md)). main 푸시부터 ECS 무중단 배포까지 자동, AWS 접근은 장기 키 없이 OIDC
 - [x] 8단계: [고가용성과 관측](docs/08-ha-observability.md) (멀티 AZ, CPU 자동 확장 2~4개 실측, CloudWatch 경보)
 - [x] 9단계: [EKS 전환](docs/09-eks.md) (ARM64 노드 2대, ALB를 통한 RDS 저장 검증)
-- [x] 10단계: [GitOps와 모니터링](docs/10-gitops-monitoring.md) (Argo CD와 별도 매니페스트 레포, Prometheus 골든 시그널 경보 -> Slack, preStop으로 배포 중 실패 40건 -> 0건)
-- [ ] 마무리: 삭제 순서 문서화, 아키텍처 그림, 회고
+- [x] 10단계 [GitOps와 모니터링](docs/10-gitops-monitoring.md) (Argo CD 배포·롤백, Prometheus 지표와 Slack 경보 검증)
+- [ ] 11단계 [RDS 특정 시점 복원(PITR)](docs/11-pitr.md) (절차 초안 작성, 실제 실습은 12월 19일 시험 이후)
+- [x] 포트폴리오 문서 정리 ([구성도](#아키텍처), [삭제 절차](docs/teardown.md), [회고와 남은 과제](docs/retrospective.md), [면접 예상 질문](docs/interview.md))
 
 자세한 계획과 순서를 정한 이유는 [로드맵](docs/roadmap.md)에 있습니다.
 
@@ -83,4 +86,4 @@ NAT Gateway와 RDS는 실습에 필요한 동안만 켭니다. 시드니에서 E
 
 ## 공개 이력 보안 점검
 
-인프라·매니페스트·감사 도구 저장소에서 공개 Git 참조로 접근할 수 있는 전체 이력을 검사했습니다. Gitleaks 탐지 0건이며, 실제 개인 AWS 계정 번호와 Terraform state·tfvars·환경 파일도 발견되지 않았습니다. [점검 범위와 결과](docs/devlog.md#공개-이력-보안-점검)
+2026년 11월 28일에 인프라·매니페스트·감사 도구 저장소의 당시 공개 Git 이력을 검사했습니다. Gitleaks 탐지는 0건이었고, 실제 개인 AWS 계정 번호와 Terraform state·tfvars·환경 파일도 발견되지 않았습니다. [점검 범위와 결과](docs/devlog.md#공개-이력-보안-점검)
