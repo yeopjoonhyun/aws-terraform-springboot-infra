@@ -162,6 +162,7 @@ restored_task=$(
   aws_sydney ecs register-task-definition --cli-input-json "file://$task_file" \
     --query 'taskDefinition.taskDefinitionArn' --output text
 )
+printf '복원 작업 정의 %s\n' "${restored_task##*/}"
 aws_sydney ecs update-service --cluster "$cluster" --service "$service" \
   --task-definition "$restored_task" >/dev/null
 aws_sydney ecs wait services-stable --cluster "$cluster" --services "$service"
@@ -192,22 +193,39 @@ printf '삭제 재현부터 앱 읽기·쓰기 확인까지 %s초\n' "$((app_ava
 
 ## 6. 리소스 정리
 
-진행 중 중단한 경우 실제 생성된 항목까지 확인한 뒤 아래 순서로 정리한다. `restored_db`와 `policy_name`은 1단계에서 기록한 이번 실행의 값과 맞춰 본다.
+명령 오류로 중단되면 이 절부터 진행한다. 새 Bash 셸을 열었다면 [개인 계정과 리전](teardown.md#개인-계정과-리전-확인)을 다시 확인하고 `set -euo pipefail`로 오류 시 중단하도록 설정한다. 1단계에서 기록한 `restored_db`와 `policy_name`, 실습 이미지 `TAG`, `execution_role`을 복구한다. 작업 정의 등록까지 성공했다면 4단계에서 출력한 이름과 버전으로 `restored_task`를 설정한다.
 
-1. 임시 역할 정책을 만들었다면 앱 역할이 삭제되기 전에 제거한다. 앱 루트를 삭제한 뒤, CLI로 만든 ECS 작업 정의가 있다면 해당 버전을 등록 해제한다. [ECS 정리 절차](teardown.md#ecs)
+1. 앱 루트를 적용했다면 임시 역할 정책, Terraform 앱 리소스, CLI로 등록한 ECS 작업 정의 순서로 정리한다. 앱 리소스가 일부만 생성되었어도 이 절차를 적용한다. 역할이나 정책이 아직 없으면 `NoSuchEntity`가 반환될 수 있다. [ECS 정리 절차](teardown.md#ecs)
 
    ```bash
-   aws_sydney iam delete-role-policy --role-name "$execution_role" --policy-name "$policy_name"
+   if ! policy_error=$(aws_sydney iam delete-role-policy \
+     --role-name "$execution_role" --policy-name "$policy_name" 2>&1); then
+     [[ "$policy_error" == *NoSuchEntity* ]] || { printf '%s\n' "$policy_error" >&2; false; }
+   fi
    terraform -chdir=terraform/app destroy -var "image_tag=$TAG"
-   aws_sydney ecs deregister-task-definition --task-definition "$restored_task" >/dev/null
+   if [[ -n "${restored_task:-}" ]]; then
+     aws_sydney ecs deregister-task-definition --task-definition "$restored_task" >/dev/null
+   fi
    ```
 
-2. 대상이 이번에 만든 복원 DB인지 ID와 `Project`·`Purpose` 태그를 확인하고, 최종 스냅샷과 자동 백업을 남기지 않고 삭제한다. 삭제가 끝난 후에 원본과 공유하는 서브넷 그룹을 정리한다.
+2. 복원 인스턴스가 있으면 ID와 `Project`·`Purpose` 태그를 확인하고, 최종 스냅샷과 자동 백업을 남기지 않고 삭제한다. 삭제가 이미 진행 중이면 완료를 기다린다. 복원 인스턴스를 정리한 뒤 원본 DB와 서브넷 그룹을 Terraform으로 삭제한다.
 
    ```bash
-   aws_sydney rds delete-db-instance --db-instance-identifier "$restored_db" \
-     --skip-final-snapshot --delete-automated-backups >/dev/null
-   aws_sydney rds wait db-instance-deleted --db-instance-identifier "$restored_db"
+   : "${restored_db:?이번 실습의 복원 DB ID를 지정하세요}"
+   target=$(aws_sydney rds describe-db-instances --filters "Name=db-instance-id,Values=$restored_db" \
+     --query 'DBInstances[0]' --output json)
+   if [[ "$target" != null ]]; then
+     jq -e --arg id "$restored_db" '
+       .DBInstanceIdentifier == $id
+       and any(.TagList[]; .Key == "Project" and .Value == "aws-tf-springboot")
+       and any(.TagList[]; .Key == "Purpose" and .Value == "pitr")
+     ' <<<"$target" >/dev/null || { echo '복원 DB ID와 실습 태그를 다시 확인하세요.' >&2; exit 1; }
+     if [[ $(jq -er '.DBInstanceStatus' <<<"$target") != deleting ]]; then
+       aws_sydney rds delete-db-instance --db-instance-identifier "$restored_db" \
+         --skip-final-snapshot --delete-automated-backups >/dev/null
+     fi
+     aws_sydney rds wait db-instance-deleted --db-instance-identifier "$restored_db"
+   fi
    terraform -chdir=terraform/data destroy -var deletion_protection=false
    ```
 
