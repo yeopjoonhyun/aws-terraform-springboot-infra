@@ -20,6 +20,8 @@ NAT Gateway, ALB, RDS는 실습 때 생성하고 검증이 끝나면 삭제했�
 
 RDS `db.t4g.micro` 두 대와 gp3 20GB씩, Fargate 작업 두 개, 공인 IPv4 3개를 기준으로 계산했다. NAT와 ALB는 부분 시간 과금을 포함해 각각 2시간으로 계산했다. **기본료 추정치는 약 $0.34**이며, NAT 데이터 처리·ALB 사용량·로그·비밀 등의 요금과 세금·크레딧은 여기서 제외했다. 실습의 확정 청구액은 확인하지 않았다. [RDS 단가](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-southeast-2/index.json), [NAT·공인 IPv4 요금](https://aws.amazon.com/vpc/pricing/), [ALB 과금 단위](https://aws.amazon.com/elasticloadbalancing/pricing/)
 
+12월 23일 재실습의 관찰 구간은 원본 RDS **44분 8초**, 복원 RDS **18분 13초**, ECS·NAT·ALB **30분 46초**였다. 같은 기준으로 NAT와 ALB는 각각 1시간, RDS·Fargate·공인 IPv4는 관찰 시간에 비례해 **기본료 약 $0.13**으로 추산했다. 전환 중 겹쳐 실행된 작업과 데이터 처리 등 변동 사용량은 확정 청구서에 반영된다. [재실습 결과](11-pitr.md#2026-12-23-재실습-결과)
+
 ## ECS 구성을 한 달 유지할 경우
 
 2026년 11월 28일 확인한 시드니(`ap-southeast-2`) 온디맨드 단가와 월 730시간 기준이다. Fargate 작업 2개를 각각 0.25 vCPU, 0.5 GiB로 유지하고, 공인 IPv4는 두 AZ의 ALB에 2개와 NAT에 1개를 가정했다.
