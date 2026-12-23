@@ -48,7 +48,9 @@ EKS에서는 Argo CD가 매니페스트 저장소의 변경을 배포하고, Pro
 | IaC | Terraform |
 | Cloud | AWS (VPC, ECS, EKS, ECR, ALB, RDS, CloudWatch, IAM) |
 | App | Spring Boot, Docker |
-| CI/CD | GitHub Actions |
+| Kubernetes | EKS, HPA, Kustomize, Helm |
+| CI/CD | GitHub Actions, Argo CD |
+| 관측 | Prometheus, Alertmanager, CloudWatch |
 
 ## 진행 단계
 - [x] 1단계: 프로젝트 세팅, Terraform 기본 구성
